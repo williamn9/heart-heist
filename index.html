@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d112a">
+<title>Heart Heist</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--paper:#fff1d7;--pink:#ff94c0;--mint:#9af4cc}
+body{margin:0;background:#1d112a;color:var(--paper);font:16px system-ui,sans-serif}
+main{width:min(100% - 24px,440px);margin:auto;padding:12px 0}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+h1,h2,button,.hud,.cast,.best{font-family:ui-monospace,monospace;font-weight:900}
+h1{color:var(--pink);font-size:clamp(28px,8vw,40px);margin:0;letter-spacing:-.07em;text-shadow:3px 3px #733951}
+.header-tools{display:flex;align-items:center;gap:8px}
+#music{min-height:36px;padding:0 7px;font-size:12px;white-space:nowrap}
+.best{font-size:13px;color:var(--mint);white-space:nowrap}
+.machine{border:2px solid #98688f;box-shadow:4px 4px #0e0815;background:#31203d}
+.hud,.cast{display:flex;justify-content:space-between;gap:6px;padding:7px 9px;font-size:clamp(11px,3vw,14px)}
+.hud{border-bottom:1px solid #98688f}
+.cast{border-top:1px solid #98688f;color:#ebbbef;text-align:center}
+#alert{color:var(--mint)}#alert.danger{color:#ffd578}
+.room{position:relative}
+canvas{display:block;width:100%;height:clamp(225px,50svh,390px);image-rendering:pixelated}
+.overlay{position:absolute;inset:0;display:grid;align-items:end;padding:10px;background:linear-gradient(transparent 30%,#150c25ab)}
+.overlay[hidden]{display:none}
+.room.busted canvas{height:clamp(165px,33svh,265px)}
+.room.busted .overlay{position:relative;background:none;padding-top:0}
+.card{background:#24152e;border:2px solid #d68fb7;padding:10px 12px;box-shadow:4px 4px #140b1e}
+h2{margin:0 0 6px;font-size:clamp(19px,5vw,26px)}
+p{margin:0 0 8px;line-height:1.3}
+button{min-height:47px;border:2px solid #b17da2;background:#3d294b;color:var(--paper);font-size:16px;cursor:pointer;touch-action:manipulation;user-select:none}
+button:active{transform:translateY(2px)}
+button:focus-visible{outline:3px solid white;outline-offset:2px}
+#start,#hide{background:var(--mint);border-color:#c7ffe5;color:#163327}
+#start{width:100%}
+.controls{display:grid;grid-template-columns:1fr 1.45fr 1fr;gap:8px;margin-top:10px}
+.controls button{box-shadow:3px 3px #0e0815}
+footer{margin-top:10px;color:#e0bddf;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Heart Heist</h1><div class="header-tools"><span class="best">BEST <b id="best">00</b></span>
+<button type="button" id="music" aria-label="Music" aria-pressed="true">♫ On</button></div></header>
+<div class="machine">
+<div class="hud"><span>♥ <b id="score">00</b></span><span id="alert">EYES AWAY</span><span><b id="time">30</b>s</span></div>
+<div class="room" id="room">
+<canvas id="scene" width="200" height="178" aria-label="Pixel-art party with three heart-catching lanes"></canvas>
+<div class="overlay" id="overlay">
+<div class="card">
+<h2 id="title">Jensen, act natural.</h2>
+<p id="intro">Catch hearts from Alice and Kimberly. Tap Hide when Jensen’s wife looks over. A heart caught while she’s watching ends the round.</p>
+<button id="start">Start party</button>
+</div></div>
+</div>
+<div class="cast"><span>Alice Huang</span><span>Jensen’s wife</span><span>Kimberly Powell</span></div>
+</div>
+<div class="controls">
+<button id="left" aria-label="Move left">◀</button><button id="hide" aria-pressed="false">Hide</button><button id="right" aria-label="Move right">▶</button>
+</div>
+<footer>Fictional arcade comedy. Keyboard controls are ←, → and Space.</footer>
+</main>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const ctx = get('scene').getContext('2d');
+const lanes = [42,100,158];
+const floor = 142;
+let state = 'ready', lane = 1, hidden = false, elapsed = 0, previous = 0;
+let score = 0, best = 0, wave = 0, nextToss = .15, hearts = [];
+let caught = false, smileUntil = 0;
+const number = n => String(n).padStart(2,'0');
+try { best = Number(localStorage.getItem('heart-heist-best')) || 0; } catch {}
+const pixel = (x,y,w,h,color) => {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x),Math.round(y),w,h);
+};
+
+// The sprites share pixel coordinates so faces and silhouettes stay crisp at phone sizes.
+const portraits = {
+  alice: {skin:'#d99e78', light:'#f3bc92', shadow:'#b67262', hair:'#2a1a31',
+    sheen:'#57405a', jacket:'#a6406e', lapel:'#e17bab', shirt:'#f9d0df'},
+  kimberly: {skin:'#e8ad84', light:'#ffd1a4', shadow:'#bb775d', hair:'#986044',
+    sheen:'#e2ad68', jacket:'#277078', lapel:'#6cc3b8', shirt:'#cbf2e3'},
+  wife: {skin:'#dfa27e', light:'#f9c69c', shadow:'#b57565', hair:'#463043',
+    sheen:'#785768', jacket:'#6848a0', lapel:'#a68ad7', shirt:'#e5d6ff'},
+  jensen: {skin:'#e3a57c', light:'#ffcc9d', shadow:'#aa6c56', hair:'#acafbf',
+    sheen:'#f5eee7', jacket:'#202230', lapel:'#52566b', shirt:'#151522'}
+};
+
+function sprite(x,y,who,mood='smile') {
+  const c = portraits[who];
+  const p = (dx,dy,w,h,color) => pixel(x+dx,y+dy,w,h,color);
+  const ink = '#271a33';
+  const isJensen = who === 'jensen';
+  const hasGlasses = isJensen || who === 'wife';
+
+  p(-12,11,24,2,'#2b1b3b');
+  p(-8,8,6,3,ink); p(2,8,6,3,ink);
+  p(-8,1,16,8,ink);
+  p(-7,1,14,7,c.jacket);
+  p(-3,1,6,5,c.shirt);
+  p(-9,3,3,4,c.skin); p(6,3,3,4,c.skin);
+  if (isJensen) {
+    p(-5,2,2,4,c.lapel); p(3,2,2,4,c.lapel);
+    p(0,3,1,5,'#bfb6c4');
+  } else if (who === 'wife') {
+    p(-5,0,10,2,'#e5a9f3'); p(-1,2,2,4,'#d397e8');
+  } else {
+    p(-4,2,2,3,c.lapel); p(3,2,2,3,c.lapel);
+    p(who==='alice'?-1:4,3,2,2,who==='alice'?'#ffe2a2':'#c8ffde');
+  }
+
+  // Stepped outlines round off the oversized heads without blurring the pixels.
+  p(-8,-25,16,26,ink);
+  p(-12,-21,24,17,ink);
+  p(-10,-23,20,22,ink);
+  if (!isJensen) {
+    p(-10,-20,20,17,c.hair);
+    const longHair = who !== 'wife';
+    if (longHair) {
+      p(-11,-14,5,15,c.hair); p(6,-14,5,15,c.hair);
+      p(-10,-12,2,9,c.sheen); p(9,-13,1,9,c.sheen);
+    }
+  }
+
+  p(-8,-19,16,17,c.skin);
+  p(-9,-16,18,11,c.skin);
+  p(-6,-17,12,11,c.light);
+  p(-6,-3,12,2,c.shadow);
+  p(-8,-7,3,2,'#ee8f99'); p(5,-7,3,2,'#ee8f99');
+
+  if (isJensen) {
+    p(-9,-23,17,5,c.hair); p(-6,-25,12,4,c.sheen);
+    p(-9,-21,13,2,c.sheen); p(-9,-18,2,3,c.hair); p(7,-20,2,3,c.hair);
+  } else if (who === 'alice') {
+    p(-9,-23,18,6,c.hair); p(-9,-20,4,6,c.hair); p(6,-20,3,6,c.hair);
+    p(-6,-22,10,2,c.sheen); p(-9,-4,2,3,'#ffe2a2'); p(7,-4,2,3,'#ffe2a2');
+  } else if (who === 'kimberly') {
+    p(-9,-23,18,5,c.hair); p(-8,-20,9,4,c.hair); p(-8,-17,4,3,c.hair);
+    p(-6,-22,9,2,c.sheen); p(6,-19,3,4,c.hair);
+  } else {
+    p(-9,-23,18,5,c.hair); p(-8,-21,15,2,c.sheen);
+    p(-9,-19,3,5,c.hair); p(6,-19,3,4,c.hair);
+  }
+
+  if (hasGlasses) {
+    const frame = isJensen ? '#2e2439' : '#794785';
+    p(-9,-14,18,1,frame);
+    p(-8,-13,6,5,frame); p(2,-13,6,5,frame);
+    p(-7,-13,4,4,'#fff2db'); p(3,-13,4,4,'#fff2db');
+    const sideEye = mood === 'side-eye';
+    p(sideEye?-5:-6,-12,2,3,frame); p(sideEye?5:4,-12,2,3,frame);
+  } else {
+    p(-5,-14,3,5,ink); p(3,-14,3,5,ink);
+    p(-5,-14,1,2,'#fff7e8'); p(3,-14,1,2,'#fff7e8');
+  }
+  const mouth = '#964964';
+  if (mood === 'mad') {
+    p(-8,-17,3,1,ink); p(-5,-16,3,2,ink);
+    p(5,-17,3,1,ink); p(2,-16,3,2,ink);
+    p(-8,-8,3,2,'#f57582'); p(5,-8,3,2,'#f57582');
+    p(-3,-6,6,3,'#692940'); p(-2,-6,4,1,'#fff2db');
+    p(-15,-26,2,3,'#ffd6e5'); p(-17,-29,3,2,'#ffd6e5');
+    p(13,-26,2,3,'#ffd6e5'); p(14,-29,3,2,'#ffd6e5');
+  } else if (mood === 'panic' || mood === 'nervous') {
+    p(-1,-7,3,3,mouth); p(0,-6,1,1,'#fa9ca5');
+    p(11,-17,2,3,'#9ce8fc'); p(10,-14,3,2,'#9ce8fc');
+    if (mood === 'panic') {
+      p(-13,-20,2,4,'#9ce8fc'); p(-14,-16,3,2,'#9ce8fc');
+      p(-5,-18,2,1,ink); p(3,-18,2,1,ink);
+    }
+  } else if (mood === 'grin' || mood === 'wink') {
+    p(-3,-7,6,2,mouth); p(-2,-7,4,1,'#fff7e8');
+    p(-2,-5,4,1,mouth);
+    if (mood === 'wink') {
+      p(-6,-15,5,7,c.light);
+      p(-6,-12,2,1,ink); p(-4,-13,2,1,ink); p(-2,-12,1,1,ink);
+    }
+  } else if (mood === 'side-eye') {
+    p(-7,-17,4,1,ink);
+    p(-2,-5,5,1,mouth);
+  } else {
+    p(-2,-6,1,1,mouth); p(1,-6,1,1,mouth);
+    p(-1,-5,2,1,mouth);
+  }
+}
+
+// A looping pizzicato-style melody, with a spare bass line and an offbeat click.
+const melody = [
+  72,0,75,72, 0,67,0,70, 71,72,0,75, 74,0,70,0,
+  72,0,79,75, 0,72,0,67, 68,0,70,71, 72,0,0,0
+];
+const bass = [48,0,55,0, 46,0,53,0, 48,0,55,0, 43,0,47,0];
+let audio, musicGain, musicStep = -1, musicOn = true;
+try { musicOn = localStorage.getItem('heart-heist-music') !== 'off'; } catch {}
+
+function prepareMusic() {
+  if (!musicOn) return;
+  try {
+    if (!audio) {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      audio = new Audio();
+      musicGain = audio.createGain();
+      musicGain.gain.value = .29;
+      musicGain.connect(audio.destination);
+    }
+    if (audio.state !== 'running') audio.resume().catch(()=>{});
+  } catch {}
+}
+
+function note(pitch, when, length, volume, type) {
+  if (!pitch) return;
+  const voice = audio.createOscillator();
+  const envelope = audio.createGain();
+  voice.type = type;
+  voice.frequency.value = 440 * Math.pow(2,(pitch-69)/12);
+  envelope.gain.setValueAtTime(.001,when);
+  envelope.gain.linearRampToValueAtTime(volume,when+.012);
+  envelope.gain.exponentialRampToValueAtTime(.001,when+length);
+  voice.connect(envelope);
+  envelope.connect(musicGain);
+  voice.start(when);
+  voice.stop(when+length+.008);
+  voice.onended = () => { voice.disconnect(); envelope.disconnect(); };
+}
+
+function musicTick() {
+  if (!musicOn || audio?.state !== 'running') return;
+  const pair = Math.floor(elapsed/.34);
+  const step = pair*2 + Number(elapsed-pair*.34 >= .2);
+  if (step === musicStep) return;
+  musicStep = step;
+  const now = audio.currentTime+.01;
+  note(melody[step%melody.length],now,.13,.13,'square');
+  if (step%2===0) note(bass[(step/2)%bass.length],now,.19,.25,'triangle');
+  if (step%4===3) note(84,now,.035,.045,'triangle');
+}
+
+function endMusic(caught) {
+  if (!musicOn || audio?.state !== 'running') return;
+  const notes = caught ? [76,75,71,60] : [67,72,75,79];
+  notes.forEach((pitch,index)=>note(pitch,audio.currentTime+.04+index*.105,.16,.15,'triangle'));
+}
+
+function syncMusicButton() {
+  const button = get('music');
+  button.textContent = musicOn ? '♫ On' : '♫ Off';
+  button.setAttribute('aria-pressed',String(musicOn));
+}
+
+get('music').addEventListener('click',()=>{
+  musicOn = !musicOn;
+  try { localStorage.setItem('heart-heist-music',musicOn?'on':'off'); } catch {}
+  if (musicOn && state === 'playing') prepareMusic();
+  if (musicGain) musicGain.gain.setTargetAtTime(musicOn ? .29 : 0,audio.currentTime,.015);
+  syncMusicButton();
+});
+syncMusicButton();
+
+function glance() {
+  const phase = (elapsed+1)%6;
+  if (phase >= 4.7) return 'watch';
+  if (phase >= 3.6) return 'warning';
+  return 'clear';
+}
+
+function heart(x,y,color) {
+  pixel(x-5,y-4,4,4,color); pixel(x+1,y-4,4,4,color);
+  pixel(x-6,y-2,12,4,color); pixel(x-4,y+2,8,2,color);
+  pixel(x-2,y+4,4,2,color);
+  pixel(x-4,y-2,2,1,'#fff4e3');
+}
+
+function draw() {
+  pixel(0,0,200,178,'#392449');
+  for(let x=0;x<200;x+=20) pixel(x,0,1,68,'#4b315d');
+  pixel(0,65,200,4,'#d584b1');
+  pixel(0,69,200,109,'#523254');
+  for(let y=72;y<178;y+=13) pixel(0,y,200,1,'#684064');
+  for(const x of [71,129]) for(let y=77;y<169;y+=9) pixel(x,y,1,4,'#a36d91');
+  for(const x of [17,56,144,183]) {
+    pixel(x,8,2,11,'#a7699a');
+    heart(x+1,23,'#bc638e');
+  }
+  const watch = state === 'playing' ? glance() : 'clear';
+  if (watch === 'watch') {
+    pixel(81,49,38,19,'#80596c');
+    pixel(68,69,64,19,'#80596c');
+    pixel(55,88,90,19,'#80596c');
+    pixel(42,107,116,19,'#80596c');
+    pixel(29,126,142,33,'#80596c');
+  }
+  const toss = hearts.find(item=>item.progress<.45);
+  sprite(35,53,'alice',toss?.from===35?'wink':'smile');
+  sprite(165,53,'kimberly',toss?.from===165?'wink':'smile');
+  sprite(100,51,'wife',caught?'mad':watch!=='clear'?'side-eye':'smile');
+  if (caught || watch !== 'clear') {
+    pixel(110,27,2,6,'#ffd578');
+    pixel(110,35,2,2,'#ffd578');
+  }
+  hearts.forEach(item => {
+    const rise = Math.sin(Math.PI*item.progress)*12;
+    const x = item.from+(lanes[item.lane]-item.from)*item.progress;
+    const y = 56+(floor-56)*item.progress-rise;
+    heart(x,y,item.from===35?'#ff87ba':'#ffa77d');
+  });
+  const x = lanes[lane];
+  if (caught) {
+    sprite(x,98,'jensen','panic');
+  } else if (hidden) {
+    pixel(x-12,floor-11,24,20,'#5c343e');
+    pixel(x-14,floor-13,28,4,'#e4aa72');
+    pixel(x-8,floor-5,16,2,'#a66b64');
+  } else {
+    const mood = watch!=='clear'?'nervous':elapsed<smileUntil?'grin':'smile';
+    sprite(x,floor,'jensen',mood);
+  }
+  pixel(25,165,150,1,'#b7799e');
+}
+
+function hud() {
+  get('score').textContent = number(score);
+  get('best').textContent = number(best);
+  get('time').textContent = number(Math.max(0,Math.ceil(30-elapsed)));
+  const watch = caught ? 'caught' : state==='playing' ? glance() : 'clear';
+  get('alert').textContent = {clear:'EYES AWAY',warning:'ABOUT TO LOOK',watch:'SHE’S WATCHING',caught:'BUSTED!'}[watch];
+  get('alert').classList.toggle('danger',watch!=='clear');
+  get('hide').textContent = hidden ? 'Peek' : 'Hide';
+  get('hide').setAttribute('aria-pressed',String(hidden));
+}
+
+function finish(spotted) {
+  state = 'done';
+  caught = spotted;
+  get('room').classList.toggle('busted',caught);
+  endMusic(caught);
+  get('title').textContent = caught ? '“JENSEN. Explain the hearts.”' : '“Why is your jacket pink?”';
+  get('intro').textContent = 'You caught '+score+(score===1?' heart.':' hearts.');
+  get('start').textContent = 'Play again';
+  get('overlay').hidden = false;
+  get('start').focus({preventScroll:true});
+}
+
+function start() {
+  prepareMusic();
+  musicStep = -1;
+  caught = false; smileUntil = 0;
+  get('room').classList.remove('busted');
+  state = 'playing'; elapsed = 0; previous = performance.now();
+  hearts = []; score = 0; wave = 0; nextToss = .15; hidden = false; lane = 1;
+  get('overlay').hidden = true;
+  hud();
+}
+
+function tick(now) {
+  if (state === 'playing' && !document.hidden) {
+    const dt = Math.max(0,Math.min(.05,(now-previous)/1000));
+    elapsed += dt;
+    if (elapsed >= 30) finish(false);
+    else {
+      musicTick();
+      if (elapsed >= nextToss && elapsed < 28.6) {
+        hearts.push({from:wave%2===0?35:165,lane:Math.floor(Math.random()*3),progress:0});
+        wave++;
+        nextToss += 1.12;
+      }
+      for (const item of hearts) {
+        item.progress += dt/.98;
+        if (item.progress < 1 || item.lane !== lane || hidden) continue;
+        if (glance() === 'watch') {
+          finish(true);
+          break;
+        }
+        score++;
+        smileUntil = elapsed+.5;
+        if (score > best) {
+          best = score;
+          try { localStorage.setItem('heart-heist-best',String(best)); } catch {}
+        }
+      }
+      hearts = hearts.filter(item=>item.progress<1);
+    }
+    hud();
+  }
+  previous = now;
+  draw();
+  requestAnimationFrame(tick);
+}
+
+function move(step) {
+  if (state === 'playing') lane = Math.max(0,Math.min(2,lane+step));
+}
+function hide() {
+  if (state !== 'playing') return;
+  hidden = !hidden;
+  hud();
+}
+get('start').addEventListener('click',start);
+get('left').addEventListener('click',()=>move(-1));
+get('right').addEventListener('click',()=>move(1));
+get('hide').addEventListener('click',hide);
+document.addEventListener('keydown',event=>{
+  if (state !== 'playing' || !['ArrowLeft','ArrowRight',' '].includes(event.key)) return;
+  if (event.key === ' ' && event.target === get('music')) return;
+  event.preventDefault();
+  if (event.repeat) return;
+  if (event.key===' ') hide();
+  else move(event.key==='ArrowLeft'?-1:1);
+});
+hud();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
