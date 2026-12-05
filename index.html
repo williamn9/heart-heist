@@ -75,7 +75,13 @@ const lanes = [42,100,158];
 const floor = 142;
 let state = 'ready', lane = 1, hidden = false, elapsed = 0, previous = 0;
 let score = 0, best = 0, wave = 0, nextToss = .15, hearts = [];
-let caught = false, smileUntil = 0;
+let caught = false, smileUntil = 0, particles = [];
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+const effects = {
+  catch: ['#ff79b3','#ffd1e7','#fff2b5'],
+  hide: ['#caa1cf','#8f729d'],
+  busted: ['#ff8e9d','#ffd578','#fff2db']
+};
 const number = n => String(n).padStart(2,'0');
 try { best = Number(localStorage.getItem('heart-heist-best')) || 0; } catch {}
 const pixel = (x,y,w,h,color) => {
@@ -288,6 +294,42 @@ function heart(x,y,color) {
   pixel(x-4,y-2,2,1,'#fff4e3');
 }
 
+function burst(kind,x,y) {
+  if (reducedMotion?.matches) return;
+  const colors = effects[kind];
+  const count = kind === 'hide' ? 6 : 12;
+  for (let i=0;i<count;i++) {
+    const angle = i/count * Math.PI*2;
+    const speed = 23+Math.random()*19;
+    const life = .3+Math.random()*.22;
+    particles.push({
+      x,y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed-16,
+      life, color:colors[i%colors.length], sparkle:kind!=='hide' && i%3===0
+    });
+  }
+}
+
+function stepParticles(dt) {
+  for (const piece of particles) {
+    piece.x += piece.vx*dt;
+    piece.y += piece.vy*dt;
+    piece.vy += 74*dt;
+    piece.life -= dt;
+  }
+  particles = particles.filter(piece=>piece.life>0);
+}
+
+function drawParticles() {
+  for (const {x,y,life,color,sparkle} of particles) {
+    if (sparkle && life>.2) {
+      pixel(x-2,y,5,1,color);
+      pixel(x,y-2,1,5,color);
+    } else {
+      pixel(x,y,life>.16?2:1,life>.16?2:1,color);
+    }
+  }
+}
+
 function draw() {
   pixel(0,0,200,178,'#392449');
   for(let x=0;x<200;x+=20) pixel(x,0,1,68,'#4b315d');
@@ -329,6 +371,7 @@ function draw() {
     sprite(x,floor,'jensen',mood);
   }
   pixel(25,165,150,1,'#b7799e');
+  drawParticles();
 }
 
 function hud() {
@@ -345,6 +388,7 @@ function hud() {
 function finish(spotted) {
   state = 'done';
   caught = spotted;
+  if (caught) burst('busted',lanes[lane],64);
   get('room').classList.toggle('busted',caught);
   endMusic(caught);
   get('title').textContent = caught ? '“JENSEN. Explain the hearts.”' : '“Why is your jacket pink?”';
@@ -357,7 +401,7 @@ function finish(spotted) {
 function start() {
   prepareMusic();
   musicStep = -1;
-  caught = false; smileUntil = 0;
+  caught = false; smileUntil = 0; particles = [];
   get('room').classList.remove('busted');
   state = 'playing'; elapsed = 0; previous = performance.now();
   hearts = []; score = 0; wave = 0; nextToss = .15; hidden = false; lane = 1;
@@ -366,8 +410,9 @@ function start() {
 }
 
 function tick(now) {
+  const dt = Math.max(0,Math.min(.05,(now-previous)/1000));
+  if (particles.length && !document.hidden) stepParticles(dt);
   if (state === 'playing' && !document.hidden) {
-    const dt = Math.max(0,Math.min(.05,(now-previous)/1000));
     elapsed += dt;
     if (elapsed >= 30) finish(false);
     else {
@@ -385,6 +430,7 @@ function tick(now) {
           break;
         }
         score++;
+        burst('catch',lanes[lane],floor-15);
         smileUntil = elapsed+.7;
         if (score > best) {
           best = score;
@@ -406,6 +452,7 @@ function move(step) {
 function hide() {
   if (state !== 'playing') return;
   hidden = !hidden;
+  if (hidden) burst('hide',lanes[lane],floor+5);
   hud();
 }
 get('start').addEventListener('click',start);
