@@ -16,9 +16,13 @@ h1{color:var(--pink);font-size:clamp(28px,8vw,40px);margin:0;letter-spacing:-.07
 #music{min-height:36px;padding:0 7px;font-size:12px;white-space:nowrap}
 .best{font-size:13px;color:var(--mint);white-space:nowrap}
 .machine{border:2px solid #98688f;box-shadow:4px 4px #0e0815;background:#31203d}
-.hud,.cast{display:flex;justify-content:space-between;gap:6px;padding:7px 9px;font-size:clamp(11px,3vw,14px)}
+.hud{display:flex;justify-content:space-between;gap:6px;padding:7px 9px;font-size:clamp(11px,3vw,14px)}
 .hud{border-bottom:1px solid #98688f}
-.cast{border-top:1px solid #98688f;color:#ebbbef;text-align:center}
+.cast{position:absolute;inset:4px 0 auto;color:#f6d7f2;font:900 clamp(10px,2.7vw,13px)/1.15 ui-monospace,monospace;pointer-events:none}
+.cast span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;text-shadow:1px 1px #21132d}
+.cast span:nth-child(1){left:17.5%}
+.cast span:nth-child(2){left:50%}
+.cast span:nth-child(3){left:82.5%}
 #alert{color:var(--mint)}#alert.danger{color:#ffd578}
 .room{position:relative}
 canvas{display:block;width:100%;height:clamp(225px,50svh,390px);image-rendering:pixelated}
@@ -47,6 +51,7 @@ footer{margin-top:10px;color:#e0bddf;font-size:13px}
 <div class="hud"><span>♥ <b id="score">00</b></span><span id="alert">EYES AWAY</span><span><b id="time">30</b>s</span></div>
 <div class="room" id="room">
 <canvas id="scene" width="200" height="178" aria-label="Pixel-art party with three heart-catching lanes"></canvas>
+<div class="cast"><span>Alice Huang</span><span>Jensen’s wife</span><span>Kimberly Powell</span></div>
 <div class="overlay" id="overlay">
 <div class="card">
 <h2 id="title">Jensen, act natural.</h2>
@@ -54,7 +59,6 @@ footer{margin-top:10px;color:#e0bddf;font-size:13px}
 <button id="start">Start party</button>
 </div></div>
 </div>
-<div class="cast"><span>Alice Huang</span><span>Jensen’s wife</span><span>Kimberly Powell</span></div>
 </div>
 <div class="controls">
 <button id="left" aria-label="Move left">◀</button><button id="hide" aria-pressed="false">Hide</button><button id="right" aria-label="Move right">▶</button>
