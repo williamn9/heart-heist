@@ -28,8 +28,6 @@ h1{color:var(--pink);font-size:clamp(28px,8vw,40px);margin:0;letter-spacing:-.07
 canvas{display:block;width:100%;height:clamp(225px,50svh,390px);image-rendering:pixelated}
 .overlay{position:absolute;inset:0;display:grid;align-items:end;padding:10px;background:linear-gradient(transparent 30%,#150c25ab)}
 .overlay[hidden]{display:none}
-.room.busted .overlay{background:linear-gradient(transparent 52%,#150c25ab)}
-.room.busted .card h2{font-size:clamp(18px,4.7vw,24px)}
 .card{background:#24152e;border:2px solid #d68fb7;padding:10px 12px;box-shadow:4px 4px #140b1e}
 h2{margin:0 0 6px;font-size:clamp(19px,5vw,26px)}
 p{margin:0 0 8px;line-height:1.3}
@@ -49,7 +47,7 @@ footer{margin-top:10px;color:#e0bddf;font-size:13px}
 <button type="button" id="music" aria-label="Music" aria-pressed="true">♫ On</button></div></header>
 <div class="machine">
 <div class="hud"><span>♥ <b id="score">00</b></span><span id="alert">EYES AWAY</span><span><b id="time">30</b>s</span></div>
-<div class="room" id="room">
+<div class="room">
 <canvas id="scene" width="200" height="178" aria-label="Pixel-art party with three heart-catching lanes"></canvas>
 <div class="cast"><span>Alice Huang</span><span>Jensen’s wife</span><span>Kimberly Powell</span></div>
 <div class="overlay" id="overlay">
@@ -332,16 +330,21 @@ function hud() {
   const watch = caught ? 'caught' : state==='playing' ? glance() : 'clear';
   get('alert').textContent = {clear:'EYES AWAY',warning:'ABOUT TO LOOK',watch:'SHE’S WATCHING',caught:'BUSTED!'}[watch];
   get('alert').classList.toggle('danger',watch!=='clear');
-  get('hide').textContent = hidden ? 'Peek' : 'Hide';
-  get('hide').setAttribute('aria-pressed',String(hidden));
+  const control = get('hide');
+  control.textContent = caught ? 'Play again' : hidden ? 'Peek' : 'Hide';
+  if (caught) control.removeAttribute('aria-pressed');
+  else control.setAttribute('aria-pressed',String(hidden));
 }
 
 function finish(spotted) {
   state = 'done';
   caught = spotted;
-  get('room').classList.toggle('busted',caught);
   endMusic(caught);
-  get('title').textContent = caught ? '“JENSEN. Explain the hearts.”' : '“Why is your jacket pink?”';
+  if (caught) {
+    get('hide').focus({preventScroll:true});
+    return;
+  }
+  get('title').textContent = '“Why is your jacket pink?”';
   get('intro').textContent = 'You caught '+score+(score===1?' heart.':' hearts.');
   get('start').textContent = 'Play again';
   get('overlay').hidden = false;
@@ -352,7 +355,6 @@ function start() {
   prepareMusic();
   musicStep = -1;
   caught = false; smileUntil = 0;
-  get('room').classList.remove('busted');
   state = 'playing'; elapsed = 0; previous = performance.now();
   hearts = []; score = 0; wave = 0; nextToss = .15; hidden = false; lane = 1;
   get('overlay').hidden = true;
@@ -398,6 +400,10 @@ function move(step) {
   if (state === 'playing') lane = Math.max(0,Math.min(2,lane+step));
 }
 function hide() {
+  if (state === 'done' && caught) {
+    start();
+    return;
+  }
   if (state !== 'playing') return;
   hidden = !hidden;
   hud();
