@@ -24,8 +24,8 @@ h1{color:var(--pink);font-size:clamp(28px,8vw,40px);margin:0;letter-spacing:-.07
 canvas{display:block;width:100%;height:clamp(225px,50svh,390px);image-rendering:pixelated}
 .overlay{position:absolute;inset:0;display:grid;align-items:end;padding:10px;background:linear-gradient(transparent 30%,#150c25ab)}
 .overlay[hidden]{display:none}
-.room.busted canvas{height:clamp(165px,33svh,265px)}
-.room.busted .overlay{position:relative;background:none;padding-top:0}
+.room.busted .overlay{background:linear-gradient(transparent 52%,#150c25ab)}
+.room.busted .card h2{font-size:clamp(18px,4.7vw,24px)}
 .card{background:#24152e;border:2px solid #d68fb7;padding:10px 12px;box-shadow:4px 4px #140b1e}
 h2{margin:0 0 6px;font-size:clamp(19px,5vw,26px)}
 p{margin:0 0 8px;line-height:1.3}
@@ -309,7 +309,7 @@ function draw() {
   });
   const x = lanes[lane];
   if (caught) {
-    sprite(x,98,'jensen','panic');
+    sprite(x,86,'jensen','panic');
   } else if (hidden) {
     pixel(x-12,floor-11,24,20,'#5c343e');
     pixel(x-14,floor-13,28,4,'#e4aa72');
