@@ -151,7 +151,15 @@ function sprite(x,y,who,mood='smile') {
     p(-9,-19,3,5,c.hair); p(6,-19,3,4,c.hair);
   }
 
-  if (hasGlasses) {
+  if (mood === 'heart-eyes') {
+    p(-9,-14,18,1,ink);
+    p(-8,-14,6,6,ink); p(2,-14,6,6,ink);
+    for (const eye of [-8,2]) {
+      p(eye,-15,2,2,'#ffc0d8'); p(eye+4,-15,2,2,'#ffc0d8');
+      p(eye,-13,6,2,'#ff71ad'); p(eye+1,-11,4,1,'#ff71ad');
+      p(eye+2,-10,2,1,'#ff71ad');
+    }
+  } else if (hasGlasses) {
     const frame = isJensen ? '#2e2439' : '#794785';
     p(-9,-14,18,1,frame);
     p(-8,-13,6,5,frame); p(2,-13,6,5,frame);
@@ -177,7 +185,7 @@ function sprite(x,y,who,mood='smile') {
       p(-13,-20,2,4,'#9ce8fc'); p(-14,-16,3,2,'#9ce8fc');
       p(-5,-18,2,1,ink); p(3,-18,2,1,ink);
     }
-  } else if (mood === 'grin' || mood === 'wink') {
+  } else if (mood === 'heart-eyes' || mood === 'wink') {
     p(-3,-7,6,2,mouth); p(-2,-7,4,1,'#fff7e8');
     p(-2,-5,4,1,mouth);
     if (mood === 'wink') {
@@ -317,7 +325,7 @@ function draw() {
     pixel(x-14,floor-13,28,4,'#e4aa72');
     pixel(x-8,floor-5,16,2,'#a66b64');
   } else {
-    const mood = watch!=='clear'?'nervous':elapsed<smileUntil?'grin':'smile';
+    const mood = elapsed<smileUntil?'heart-eyes':watch!=='clear'?'nervous':'smile';
     sprite(x,floor,'jensen',mood);
   }
   pixel(25,165,150,1,'#b7799e');
@@ -377,7 +385,7 @@ function tick(now) {
           break;
         }
         score++;
-        smileUntil = elapsed+.5;
+        smileUntil = elapsed+.7;
         if (score > best) {
           best = score;
           try { localStorage.setItem('heart-heist-best',String(best)); } catch {}
