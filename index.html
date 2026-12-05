@@ -285,10 +285,6 @@ function draw() {
   pixel(0,69,200,109,'#523254');
   for(let y=72;y<178;y+=13) pixel(0,y,200,1,'#684064');
   for(const x of [71,129]) for(let y=77;y<169;y+=9) pixel(x,y,1,4,'#a36d91');
-  for(const x of [17,56,144,183]) {
-    pixel(x,8,2,11,'#a7699a');
-    heart(x+1,23,'#bc638e');
-  }
   const watch = state === 'playing' ? glance() : 'clear';
   if (watch === 'watch') {
     pixel(81,49,38,19,'#80596c');
