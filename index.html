@@ -87,7 +87,7 @@ const bustedLines = [
 ];
 let state = 'ready', lane = 1, elapsed = 0, walkTime = 0, previous = 0;
 let score = 0, best = 0, wave = 0, nextToss = .15, hearts = [];
-let caught = false, smileUntil = 0, cryUntil = 0, shatters = [], particles = [];
+let caught = false, smileUntil = 0, shatters = [], particles = [];
 let bustedCount = 0;
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const effects = {
@@ -205,11 +205,6 @@ function sprite(x,y,who,mood='smile',stride=0,gaze=0) {
     p(-3,-6,6,3,'#692940'); p(-2,-6,4,1,'#fff2db');
     p(-15,-26,2,3,'#ffd6e5'); p(-17,-29,3,2,'#ffd6e5');
     p(13,-26,2,3,'#ffd6e5'); p(14,-29,3,2,'#ffd6e5');
-  } else if (mood === 'cry') {
-    const tear = reducedMotion?.matches ? 0 : Math.floor(elapsed*18)%5;
-    p(-7,-12,4,1,ink); p(3,-12,4,1,ink);
-    p(-6,-10,2,4+tear,'#8be5ff'); p(4,-10,2,6-tear,'#8be5ff');
-    p(-2,-6,4,3,mouth); p(-1,-7,2,1,mouth);
   } else if (mood === 'panic' || mood === 'nervous') {
     p(-1,-7,3,3,mouth); p(0,-6,1,1,'#fa9ca5');
     p(11,-17,2,3,'#9ce8fc'); p(10,-14,3,2,'#9ce8fc');
@@ -398,7 +393,7 @@ function draw() {
   if (caught) {
     sprite(x,86,'jensen','panic');
   } else {
-    const mood = elapsed<cryUntil?'cry':elapsed<smileUntil?'heart-eyes':watch!=='clear'?'nervous':'smile';
+    const mood = elapsed<smileUntil?'heart-eyes':watch!=='clear'?'nervous':'smile';
     sprite(x,floor,'jensen',mood);
   }
   pixel(25,165,150,1,'#8fbc55');
@@ -443,7 +438,7 @@ function finish(spotted) {
 function start() {
   prepareMusic();
   musicStep = -1;
-  caught = false; smileUntil = 0; cryUntil = 0; shatters = []; particles = [];
+  caught = false; smileUntil = 0; shatters = []; particles = [];
   get('room').classList.remove('busted');
   state = 'playing'; elapsed = 0; walkTime = 0; previous = performance.now();
   hearts = []; score = 0; wave = 0; nextToss = .15; lane = 1;
@@ -474,7 +469,6 @@ function tick(now) {
           if (item.progress >= dropEnd) {
             score = Math.max(0,score-1);
             shatters.push({x:lanes[item.lane],at:elapsed,color:item.from===35?'#ff87ba':'#ffa77d'});
-            cryUntil = elapsed+.55;
             item.resolved = true;
           }
           continue;
@@ -485,7 +479,6 @@ function tick(now) {
         }
         item.resolved = true;
         score++;
-        cryUntil = 0;
         burst('catch',lanes[lane],floor-15);
         smileUntil = elapsed+.7;
         if (score > best) {
