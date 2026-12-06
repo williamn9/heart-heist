@@ -113,7 +113,7 @@ const portraits = {
     sheen:'#f5eee7', jacket:'#202230', lapel:'#52566b', shirt:'#151522'}
 };
 
-function sprite(x,y,who,mood='smile',stride=0) {
+function sprite(x,y,who,mood='smile',stride=0,gaze=0) {
   const c = portraits[who];
   const p = (dx,dy,w,h,color) => pixel(x+dx,y+dy,w,h,color);
   const ink = '#271a33';
@@ -182,8 +182,7 @@ function sprite(x,y,who,mood='smile',stride=0) {
     p(-9,-14,18,1,frame);
     p(-8,-13,6,5,frame); p(2,-13,6,5,frame);
     p(-7,-13,4,4,'#fff2db'); p(3,-13,4,4,'#fff2db');
-    const sideEye = mood === 'side-eye';
-    p(sideEye?-5:-6,-12,2,3,frame); p(sideEye?5:4,-12,2,3,frame);
+    p(-6+gaze,-12,2,3,frame); p(4+gaze,-12,2,3,frame);
   } else {
     p(-5,-14,3,5,ink); p(3,-14,3,5,ink);
     p(-5,-14,1,2,'#fff7e8'); p(3,-14,1,2,'#fff7e8');
@@ -355,7 +354,9 @@ function draw() {
   for(let y=72;y<178;y+=13) pixel(0,y,200,1,'#354032');
   for(const x of [71,129]) for(let y=77;y<169;y+=9) pixel(x,y,1,4,'#727e61');
   const watch = state === 'playing' ? glance() : 'clear';
-  const wifeX = 100+29*Math.sin(elapsed*Math.PI/2);
+  const walkPhase = elapsed*Math.PI/2;
+  const wifeX = 100+29*Math.sin(walkPhase);
+  const wifeGaze = state === 'playing' ? Math.sign(Math.cos(walkPhase)) : 0;
   const stride = state==='playing' && !reducedMotion?.matches ? (Math.floor(elapsed*8)%2===0?2:-2) : 0;
   get('wife-label').style.left = wifeX/2+'%';
   if (watch === 'watch') {
@@ -368,7 +369,7 @@ function draw() {
   const toss = hearts.find(item=>item.progress<.45);
   sprite(35,53,'alice',toss?.from===35?'wink':'smile');
   sprite(165,53,'kimberly',toss?.from===165?'wink':'smile');
-  sprite(wifeX,51,'wife',caught?'mad':watch!=='clear'?'side-eye':'smile',stride);
+  sprite(wifeX,51,'wife',caught?'mad':watch!=='clear'?'side-eye':'smile',stride,wifeGaze);
   if (caught || watch !== 'clear') {
     pixel(wifeX+10,27,2,6,'#ffd578');
     pixel(wifeX+10,35,2,2,'#ffd578');
