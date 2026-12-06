@@ -120,8 +120,18 @@ function sprite(x,y,who,mood='smile',stride=0,gaze=0) {
   const isJensen = who === 'jensen';
   const hasGlasses = isJensen || who === 'wife';
 
-  p(-12,11,24,2,'#2b1b3b');
-  p(-8+stride,8,6,3,ink); p(2-stride,8,6,3,ink);
+  if (who === 'wife') {
+    const leftLift = stride>0 ? 2 : 0;
+    const rightLift = stride<0 ? 2 : 0;
+    p(-11,13,22,1,'#39442f');
+    p(-7+stride,7-leftLift,4,5,'#433250');
+    p(3-stride,7-rightLift,4,5,'#433250');
+    p(-8+stride,10-leftLift,6,2,'#d5b3eb');
+    p(2-stride,10-rightLift,6,2,'#d5b3eb');
+  } else {
+    p(-12,11,24,2,'#2b1b3b');
+    p(-8,8,6,3,ink); p(2,8,6,3,ink);
+  }
   p(-8,1,16,8,ink);
   p(-7,1,14,7,c.jacket);
   p(-3,1,6,5,c.shirt);
@@ -347,8 +357,9 @@ function drawParticles() {
 }
 
 function draw() {
-  pixel(0,0,200,178,'#20271d');
-  for(let x=0;x<200;x+=20) pixel(x,0,1,68,'#2e3b23');
+  pixel(0,0,200,178,'#3e4d34');
+  for(let x=0;x<200;x+=20) pixel(x,0,1,65,'#4b5c3f');
+  pixel(0,53,200,12,'#62744d');
   pixel(0,65,200,4,'#76b900');
   pixel(0,69,200,109,'#252d23');
   for(let y=72;y<178;y+=13) pixel(0,y,200,1,'#354032');
@@ -360,7 +371,7 @@ function draw() {
   const stride = state==='playing' && !reducedMotion?.matches ? (Math.floor(elapsed*8)%2===0?2:-2) : 0;
   get('wife-label').style.left = wifeX/2+'%';
   if (watch === 'watch') {
-    pixel(wifeX-19,49,38,19,'#54503a');
+    pixel(wifeX-19,49,38,16,'#756b47');
     pixel(wifeX-32,69,64,19,'#54503a');
     pixel(wifeX-45,88,90,19,'#54503a');
     pixel(wifeX-58,107,116,19,'#54503a');
