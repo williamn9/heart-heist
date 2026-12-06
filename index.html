@@ -17,7 +17,10 @@ h1{color:var(--pink);font-size:clamp(28px,8vw,40px);margin:0;letter-spacing:-.07
 .best{font-size:13px;color:var(--mint);white-space:nowrap}
 .machine{border:2px solid #98688f;box-shadow:4px 4px #0e0815;background:#31203d}
 .hud{display:flex;justify-content:space-between;gap:6px;padding:7px 9px;font-size:clamp(11px,3vw,14px)}
-.hud{border-bottom:1px solid #98688f}
+.hud{align-items:center;border-bottom:1px solid #98688f}
+.scoreboard{display:flex;align-items:center;gap:6px;padding:3px 8px;background:#482039;border:1px solid #a4547b;color:#ffb6d4;white-space:nowrap}
+#score{font-size:clamp(20px,6vw,26px);line-height:1.05;color:#fff0f7}
+.scoreboard.pop{background:#733157;border-color:#ffb6d4}
 .cast{position:absolute;inset:4px 0 auto;color:#f6d7f2;font:900 clamp(10px,2.7vw,13px)/1.15 ui-monospace,monospace;pointer-events:none}
 .cast span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;text-shadow:1px 1px #21132d}
 .cast span:nth-child(1){left:17.5%}
@@ -50,10 +53,10 @@ footer{margin-top:10px;color:#e0bddf;font-size:13px}
 <header><h1>Heart Heist</h1><div class="header-tools"><span class="best">BEST <b id="best">00</b></span>
 <button type="button" id="music" aria-label="Music" aria-pressed="true">♫ On</button></div></header>
 <div class="machine">
-<div class="hud"><span>♥ <b id="score">00</b></span><span id="alert">EYES AWAY</span><span><b id="time">30</b>s</span></div>
+<div class="hud"><span class="scoreboard" id="scoreboard"><span aria-hidden="true">♥</span> <b id="score" aria-label="Hearts collected: 0">00</b></span><span id="alert">EYES AWAY</span><span><b id="time">30</b>s</span></div>
 <div class="room" id="room">
 <canvas id="scene" width="200" height="178" aria-label="Pixel-art party with three heart-catching lanes"></canvas>
-<div class="cast"><span>Alice</span><span>Wife</span><span>Kimberly</span></div>
+<div class="cast"><span>Alice</span><span id="wife-label">Wife</span><span>Kimberly</span></div>
 <div class="overlay" id="overlay">
 <div class="card">
 <h2 id="title">Jensen, act natural.</h2>
@@ -73,9 +76,19 @@ const get = id => document.getElementById(id);
 const ctx = get('scene').getContext('2d');
 const lanes = [42,100,158];
 const floor = 142;
+const impactY = 160;
+const dropEnd = 1.23;
+const bustedLines = [
+  '“JENSEN. Explain the hearts.”',
+  '“Put the hearts on the kitchen table.”',
+  '“That is a suspicious amount of pink.”',
+  '“Your jacket has some explaining to do.”',
+  '“Next time, catch the laundry.”'
+];
 let state = 'ready', lane = 1, elapsed = 0, previous = 0;
 let score = 0, best = 0, wave = 0, nextToss = .15, hearts = [];
-let caught = false, smileUntil = 0, particles = [];
+let caught = false, smileUntil = 0, cryUntil = 0, shatters = [], particles = [];
+let bustedCount = 0;
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const effects = {
   catch: ['#ff79b3','#ffd1e7','#fff2b5'],
@@ -100,7 +113,7 @@ const portraits = {
     sheen:'#f5eee7', jacket:'#202230', lapel:'#52566b', shirt:'#151522'}
 };
 
-function sprite(x,y,who,mood='smile') {
+function sprite(x,y,who,mood='smile',stride=0) {
   const c = portraits[who];
   const p = (dx,dy,w,h,color) => pixel(x+dx,y+dy,w,h,color);
   const ink = '#271a33';
@@ -108,7 +121,7 @@ function sprite(x,y,who,mood='smile') {
   const hasGlasses = isJensen || who === 'wife';
 
   p(-12,11,24,2,'#2b1b3b');
-  p(-8,8,6,3,ink); p(2,8,6,3,ink);
+  p(-8+stride,8,6,3,ink); p(2-stride,8,6,3,ink);
   p(-8,1,16,8,ink);
   p(-7,1,14,7,c.jacket);
   p(-3,1,6,5,c.shirt);
@@ -183,6 +196,11 @@ function sprite(x,y,who,mood='smile') {
     p(-3,-6,6,3,'#692940'); p(-2,-6,4,1,'#fff2db');
     p(-15,-26,2,3,'#ffd6e5'); p(-17,-29,3,2,'#ffd6e5');
     p(13,-26,2,3,'#ffd6e5'); p(14,-29,3,2,'#ffd6e5');
+  } else if (mood === 'cry') {
+    const tear = reducedMotion?.matches ? 0 : Math.floor(elapsed*18)%5;
+    p(-7,-12,4,1,ink); p(3,-12,4,1,ink);
+    p(-6,-10,2,4+tear,'#8be5ff'); p(4,-10,2,6-tear,'#8be5ff');
+    p(-2,-6,4,3,mouth); p(-1,-7,2,1,mouth);
   } else if (mood === 'panic' || mood === 'nervous') {
     p(-1,-7,3,3,mouth); p(0,-6,1,1,'#fa9ca5');
     p(11,-17,2,3,'#9ce8fc'); p(10,-14,3,2,'#9ce8fc');
@@ -337,40 +355,58 @@ function draw() {
   for(let y=72;y<178;y+=13) pixel(0,y,200,1,'#684064');
   for(const x of [71,129]) for(let y=77;y<169;y+=9) pixel(x,y,1,4,'#a36d91');
   const watch = state === 'playing' ? glance() : 'clear';
+  const wifeX = 100+29*Math.sin(elapsed*Math.PI/2);
+  const stride = state==='playing' && !reducedMotion?.matches ? (Math.floor(elapsed*8)%2===0?2:-2) : 0;
+  get('wife-label').style.left = wifeX/2+'%';
   if (watch === 'watch') {
-    pixel(81,49,38,19,'#80596c');
-    pixel(68,69,64,19,'#80596c');
-    pixel(55,88,90,19,'#80596c');
-    pixel(42,107,116,19,'#80596c');
-    pixel(29,126,142,33,'#80596c');
+    pixel(wifeX-19,49,38,19,'#80596c');
+    pixel(wifeX-32,69,64,19,'#80596c');
+    pixel(wifeX-45,88,90,19,'#80596c');
+    pixel(wifeX-58,107,116,19,'#80596c');
+    pixel(wifeX-71,126,142,33,'#80596c');
   }
   const toss = hearts.find(item=>item.progress<.45);
   sprite(35,53,'alice',toss?.from===35?'wink':'smile');
   sprite(165,53,'kimberly',toss?.from===165?'wink':'smile');
-  sprite(100,51,'wife',caught?'mad':watch!=='clear'?'side-eye':'smile');
+  sprite(wifeX,51,'wife',caught?'mad':watch!=='clear'?'side-eye':'smile',stride);
   if (caught || watch !== 'clear') {
-    pixel(110,27,2,6,'#ffd578');
-    pixel(110,35,2,2,'#ffd578');
+    pixel(wifeX+10,27,2,6,'#ffd578');
+    pixel(wifeX+10,35,2,2,'#ffd578');
   }
   hearts.forEach(item => {
-    const rise = Math.sin(Math.PI*item.progress)*12;
-    const x = item.from+(lanes[item.lane]-item.from)*item.progress;
-    const y = 56+(floor-56)*item.progress-rise;
+    const flight = Math.min(1,item.progress);
+    const rise = Math.sin(Math.PI*flight)*12;
+    const x = item.from+(lanes[item.lane]-item.from)*flight;
+    const y = item.progress<=1 ? 56+(floor-56)*flight-rise
+      : floor+(impactY-floor)*Math.min(1,(item.progress-1)/(dropEnd-1));
     heart(x,y,item.from===35?'#ff87ba':'#ffa77d');
   });
   const x = lanes[lane];
   if (caught) {
     sprite(x,86,'jensen','panic');
   } else {
-    const mood = elapsed<smileUntil?'heart-eyes':watch!=='clear'?'nervous':'smile';
+    const mood = elapsed<cryUntil?'cry':elapsed<smileUntil?'heart-eyes':watch!=='clear'?'nervous':'smile';
     sprite(x,floor,'jensen',mood);
   }
   pixel(25,165,150,1,'#b7799e');
+  for (const {x,at,color} of shatters) {
+    const age = elapsed-at;
+    const spread = reducedMotion?.matches ? 1 : Math.min(6,age*26);
+    const y = impactY-(reducedMotion?.matches ? 0 : Math.max(0,Math.sin(Math.min(1,age*3)*Math.PI)*6));
+    pixel(x-7-spread,y-3,4,2,color);
+    pixel(x-6-spread,y-1,2,2,'#fff2db');
+    pixel(x+4+spread,y-2,5,2,color);
+    pixel(x+7+spread,y-3,2,1,'#fff2db');
+    pixel(x-2,impactY+1,3,2,color);
+    pixel(x+2,impactY-1,2,2,color);
+  }
   drawParticles();
 }
 
 function hud() {
   get('score').textContent = number(score);
+  get('score').setAttribute('aria-label','Hearts collected: '+score);
+  get('scoreboard').classList.toggle('pop',state==='playing' && elapsed<smileUntil);
   get('best').textContent = number(best);
   get('time').textContent = number(Math.max(0,Math.ceil(30-elapsed)));
   const watch = caught ? 'caught' : state==='playing' ? glance() : 'clear';
@@ -384,7 +420,7 @@ function finish(spotted) {
   if (caught) burst('busted',lanes[lane],64);
   get('room').classList.toggle('busted',caught);
   endMusic(caught);
-  get('title').textContent = caught ? '“JENSEN. Explain the hearts.”' : '“Why is your jacket pink?”';
+  get('title').textContent = caught ? bustedLines[bustedCount++%bustedLines.length] : '“Why is your jacket pink?”';
   get('intro').textContent = 'You caught '+score+(score===1?' heart.':' hearts.');
   get('start').textContent = 'Play again';
   get('overlay').hidden = false;
@@ -394,7 +430,7 @@ function finish(spotted) {
 function start() {
   prepareMusic();
   musicStep = -1;
-  caught = false; smileUntil = 0; particles = [];
+  caught = false; smileUntil = 0; cryUntil = 0; shatters = []; particles = [];
   get('room').classList.remove('busted');
   state = 'playing'; elapsed = 0; previous = performance.now();
   hearts = []; score = 0; wave = 0; nextToss = .15; lane = 1;
@@ -407,6 +443,7 @@ function tick(now) {
   if (particles.length && !document.hidden) stepParticles(dt);
   if (state === 'playing' && !document.hidden) {
     elapsed += dt;
+    shatters = shatters.filter(shard=>elapsed-shard.at<.48);
     if (elapsed >= 30) finish(false);
     else {
       musicTick();
@@ -417,12 +454,23 @@ function tick(now) {
       }
       for (const item of hearts) {
         item.progress += dt/.98;
-        if (item.progress < 1 || item.lane !== lane) continue;
+        if (item.progress < 1) continue;
+        if (item.missed || item.lane !== lane) {
+          item.missed = true;
+          if (item.progress >= dropEnd) {
+            shatters.push({x:lanes[item.lane],at:elapsed,color:item.from===35?'#ff87ba':'#ffa77d'});
+            cryUntil = elapsed+.55;
+            item.resolved = true;
+          }
+          continue;
+        }
         if (glance() === 'watch') {
           finish(true);
           break;
         }
+        item.resolved = true;
         score++;
+        cryUntil = 0;
         burst('catch',lanes[lane],floor-15);
         smileUntil = elapsed+.7;
         if (score > best) {
@@ -430,7 +478,7 @@ function tick(now) {
           try { localStorage.setItem('heart-heist-best',String(best)); } catch {}
         }
       }
-      hearts = hearts.filter(item=>item.progress<1);
+      hearts = hearts.filter(item=>!item.resolved);
     }
     hud();
   }
