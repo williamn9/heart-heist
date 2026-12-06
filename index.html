@@ -85,7 +85,7 @@ const bustedLines = [
   '“Your jacket has some explaining to do.”',
   '“Next time, catch the laundry.”'
 ];
-let state = 'ready', lane = 1, elapsed = 0, previous = 0;
+let state = 'ready', lane = 1, elapsed = 0, walkTime = 0, previous = 0;
 let score = 0, best = 0, wave = 0, nextToss = .15, hearts = [];
 let caught = false, smileUntil = 0, cryUntil = 0, shatters = [], particles = [];
 let bustedCount = 0;
@@ -365,10 +365,11 @@ function draw() {
   for(let y=72;y<178;y+=13) pixel(0,y,200,1,'#354032');
   for(const x of [71,129]) for(let y=77;y<169;y+=9) pixel(x,y,1,4,'#727e61');
   const watch = state === 'playing' ? glance() : 'clear';
-  const walkPhase = elapsed*Math.PI/2;
+  const walking = state === 'playing' && watch !== 'watch';
+  const walkPhase = walkTime*Math.PI/2;
   const wifeX = 100+29*Math.sin(walkPhase);
-  const wifeGaze = state === 'playing' && watch !== 'watch' ? Math.sign(Math.cos(walkPhase)) : 0;
-  const stride = state==='playing' && !reducedMotion?.matches ? (Math.floor(elapsed*8)%2===0?2:-2) : 0;
+  const wifeGaze = walking ? Math.sign(Math.cos(walkPhase)) : 0;
+  const stride = walking && !reducedMotion?.matches ? (Math.floor(walkTime*8)%2===0?2:-2) : 0;
   get('wife-label').style.left = wifeX/2+'%';
   if (watch === 'watch') {
     pixel(wifeX-19,49,38,16,'#756b47');
@@ -444,7 +445,7 @@ function start() {
   musicStep = -1;
   caught = false; smileUntil = 0; cryUntil = 0; shatters = []; particles = [];
   get('room').classList.remove('busted');
-  state = 'playing'; elapsed = 0; previous = performance.now();
+  state = 'playing'; elapsed = 0; walkTime = 0; previous = performance.now();
   hearts = []; score = 0; wave = 0; nextToss = .15; lane = 1;
   get('overlay').hidden = true;
   hud();
@@ -455,6 +456,7 @@ function tick(now) {
   if (particles.length && !document.hidden) stepParticles(dt);
   if (state === 'playing' && !document.hidden) {
     elapsed += dt;
+    if (glance() !== 'watch') walkTime += dt;
     shatters = shatters.filter(shard=>elapsed-shard.at<.48);
     if (elapsed >= 30) finish(false);
     else {
