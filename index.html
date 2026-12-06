@@ -8,7 +8,7 @@
 <style>
 *{box-sizing:border-box} :root{color-scheme:dark;--paper:#f7f9f4;--nvidia-green:#76b900;--lime:#b9ed68}
 body{margin:0;background:#0d0f0c;color:var(--paper);font:16px system-ui,sans-serif}
-main{width:min(100% - 24px,440px);margin:auto;padding:12px 0}
+main{display:flex;flex-direction:column;min-height:100svh;min-height:100dvh;width:min(100% - 24px,440px);margin:auto;padding:12px 0 max(6px,env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
 h1,h2,button,.hud,.cast,.best{font-family:ui-monospace,monospace;font-weight:900}
 h1{color:var(--nvidia-green);font-size:clamp(28px,8vw,40px);margin:0;letter-spacing:-.07em;text-shadow:3px 3px #314b04}
@@ -41,7 +41,7 @@ button:active{transform:translateY(2px)}
 button:focus-visible{outline:3px solid white;outline-offset:2px}
 #start{background:var(--nvidia-green);border-color:#b9ed68;color:#101605}
 #start{width:100%}
-.controls{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+.controls{flex:1;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
 .controls button{min-width:0;min-height:64px;font-size:20px;box-shadow:3px 3px #060704}
 .controls,.controls button,.controls .arrow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .controls .arrow{pointer-events:none;color:var(--lime)}
@@ -65,10 +65,10 @@ footer{margin-top:10px;color:#b3bdae;font-size:13px}
 </div></div>
 </div>
 </div>
+<footer>Fictional arcade comedy. Keyboard controls are ← and →.</footer>
 <div class="controls">
 <button id="left" aria-label="Move left"><span class="arrow" aria-hidden="true">◀</span></button><button id="right" aria-label="Move right"><span class="arrow" aria-hidden="true">▶</span></button>
 </div>
-<footer>Fictional arcade comedy. Keyboard controls are ← and →.</footer>
 </main>
 <script>
 'use strict';
