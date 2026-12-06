@@ -36,9 +36,9 @@ p{margin:0 0 8px;line-height:1.3}
 button{min-height:47px;border:2px solid #b17da2;background:#3d294b;color:var(--paper);font-size:16px;cursor:pointer;touch-action:manipulation;user-select:none}
 button:active{transform:translateY(2px)}
 button:focus-visible{outline:3px solid white;outline-offset:2px}
-#start,#hide{background:var(--mint);border-color:#c7ffe5;color:#163327}
+#start{background:var(--mint);border-color:#c7ffe5;color:#163327}
 #start{width:100%}
-.controls{display:grid;grid-template-columns:1fr 1.45fr 1fr;gap:8px;margin-top:10px}
+.controls{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
 .controls button{min-width:0;min-height:64px;font-size:20px;box-shadow:3px 3px #0e0815}
 .controls,.controls button,.controls .arrow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .controls .arrow{pointer-events:none}
@@ -57,15 +57,15 @@ footer{margin-top:10px;color:#e0bddf;font-size:13px}
 <div class="overlay" id="overlay">
 <div class="card">
 <h2 id="title">Jensen, act natural.</h2>
-<p id="intro">Catch hearts from Alice and Kimberly. Tap Hide when Jensen’s wife looks over. A heart caught while she’s watching ends the round.</p>
+<p id="intro">Catch hearts from Alice and Kimberly. Move out of the way when Jensen’s wife looks over. A heart caught while she’s watching ends the round.</p>
 <button id="start">Start party</button>
 </div></div>
 </div>
 </div>
 <div class="controls">
-<button id="left" aria-label="Move left"><span class="arrow" aria-hidden="true">◀</span></button><button id="hide" aria-pressed="false">Hide</button><button id="right" aria-label="Move right"><span class="arrow" aria-hidden="true">▶</span></button>
+<button id="left" aria-label="Move left"><span class="arrow" aria-hidden="true">◀</span></button><button id="right" aria-label="Move right"><span class="arrow" aria-hidden="true">▶</span></button>
 </div>
-<footer>Fictional arcade comedy. Keyboard controls are ←, → and Space.</footer>
+<footer>Fictional arcade comedy. Keyboard controls are ← and →.</footer>
 </main>
 <script>
 'use strict';
@@ -73,13 +73,12 @@ const get = id => document.getElementById(id);
 const ctx = get('scene').getContext('2d');
 const lanes = [42,100,158];
 const floor = 142;
-let state = 'ready', lane = 1, hidden = false, elapsed = 0, previous = 0;
+let state = 'ready', lane = 1, elapsed = 0, previous = 0;
 let score = 0, best = 0, wave = 0, nextToss = .15, hearts = [];
 let caught = false, smileUntil = 0, particles = [];
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const effects = {
   catch: ['#ff79b3','#ffd1e7','#fff2b5'],
-  hide: ['#caa1cf','#8f729d'],
   busted: ['#ff8e9d','#ffd578','#fff2db']
 };
 const number = n => String(n).padStart(2,'0');
@@ -297,14 +296,14 @@ function heart(x,y,color) {
 function burst(kind,x,y) {
   if (reducedMotion?.matches) return;
   const colors = effects[kind];
-  const count = kind === 'hide' ? 6 : 12;
+  const count = 12;
   for (let i=0;i<count;i++) {
     const angle = i/count * Math.PI*2;
     const speed = 23+Math.random()*19;
     const life = .3+Math.random()*.22;
     particles.push({
       x,y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed-16,
-      life, color:colors[i%colors.length], sparkle:kind!=='hide' && i%3===0
+      life, color:colors[i%colors.length], sparkle:i%3===0
     });
   }
 }
@@ -362,10 +361,6 @@ function draw() {
   const x = lanes[lane];
   if (caught) {
     sprite(x,86,'jensen','panic');
-  } else if (hidden) {
-    pixel(x-12,floor-11,24,20,'#5c343e');
-    pixel(x-14,floor-13,28,4,'#e4aa72');
-    pixel(x-8,floor-5,16,2,'#a66b64');
   } else {
     const mood = elapsed<smileUntil?'heart-eyes':watch!=='clear'?'nervous':'smile';
     sprite(x,floor,'jensen',mood);
@@ -381,8 +376,6 @@ function hud() {
   const watch = caught ? 'caught' : state==='playing' ? glance() : 'clear';
   get('alert').textContent = {clear:'EYES AWAY',warning:'ABOUT TO LOOK',watch:'SHE’S WATCHING',caught:'BUSTED!'}[watch];
   get('alert').classList.toggle('danger',watch!=='clear');
-  get('hide').textContent = hidden ? 'Peek' : 'Hide';
-  get('hide').setAttribute('aria-pressed',String(hidden));
 }
 
 function finish(spotted) {
@@ -404,7 +397,7 @@ function start() {
   caught = false; smileUntil = 0; particles = [];
   get('room').classList.remove('busted');
   state = 'playing'; elapsed = 0; previous = performance.now();
-  hearts = []; score = 0; wave = 0; nextToss = .15; hidden = false; lane = 1;
+  hearts = []; score = 0; wave = 0; nextToss = .15; lane = 1;
   get('overlay').hidden = true;
   hud();
 }
@@ -424,7 +417,7 @@ function tick(now) {
       }
       for (const item of hearts) {
         item.progress += dt/.98;
-        if (item.progress < 1 || item.lane !== lane || hidden) continue;
+        if (item.progress < 1 || item.lane !== lane) continue;
         if (glance() === 'watch') {
           finish(true);
           break;
@@ -449,23 +442,14 @@ function tick(now) {
 function move(step) {
   if (state === 'playing') lane = Math.max(0,Math.min(2,lane+step));
 }
-function hide() {
-  if (state !== 'playing') return;
-  hidden = !hidden;
-  if (hidden) burst('hide',lanes[lane],floor+5);
-  hud();
-}
 get('start').addEventListener('click',start);
 get('left').addEventListener('click',()=>move(-1));
 get('right').addEventListener('click',()=>move(1));
-get('hide').addEventListener('click',hide);
 document.addEventListener('keydown',event=>{
-  if (state !== 'playing' || !['ArrowLeft','ArrowRight',' '].includes(event.key)) return;
-  if (event.key === ' ' && event.target === get('music')) return;
+  if (state !== 'playing' || !['ArrowLeft','ArrowRight'].includes(event.key)) return;
   event.preventDefault();
   if (event.repeat) return;
-  if (event.key===' ') hide();
-  else move(event.key==='ArrowLeft'?-1:1);
+  move(event.key==='ArrowLeft'?-1:1);
 });
 hud();
 requestAnimationFrame(tick);
