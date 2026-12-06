@@ -53,14 +53,14 @@ footer{margin-top:10px;color:#e0bddf;font-size:13px}
 <header><h1>Heart Heist</h1><div class="header-tools"><span class="best">BEST <b id="best">00</b></span>
 <button type="button" id="music" aria-label="Music" aria-pressed="true">♫ On</button></div></header>
 <div class="machine">
-<div class="hud"><span class="scoreboard" id="scoreboard"><span aria-hidden="true">♥</span> <b id="score" aria-label="Hearts collected: 0">00</b></span><span id="alert">EYES AWAY</span><span><b id="time">30</b>s</span></div>
+<div class="hud"><span class="scoreboard" id="scoreboard"><span aria-hidden="true">♥</span> <b id="score" aria-label="Heart points: 0">00</b></span><span id="alert">EYES AWAY</span><span><b id="time">30</b>s</span></div>
 <div class="room" id="room">
 <canvas id="scene" width="200" height="178" aria-label="Pixel-art party with three heart-catching lanes"></canvas>
 <div class="cast"><span>Alice</span><span id="wife-label">Wife</span><span>Kimberly</span></div>
 <div class="overlay" id="overlay">
 <div class="card">
 <h2 id="title">Jensen, act natural.</h2>
-<p id="intro">Catch hearts from Alice and Kimberly. Move out of the way when Jensen’s wife looks over. A heart caught while she’s watching ends the round.</p>
+<p id="intro">Catch hearts from Alice and Kimberly. Move out of the way when Jensen’s wife looks over. Missed hearts cost a point. Catch one while she’s watching and the round ends.</p>
 <button id="start">Start party</button>
 </div></div>
 </div>
@@ -405,7 +405,7 @@ function draw() {
 
 function hud() {
   get('score').textContent = number(score);
-  get('score').setAttribute('aria-label','Hearts collected: '+score);
+  get('score').setAttribute('aria-label','Heart points: '+score);
   get('scoreboard').classList.toggle('pop',state==='playing' && elapsed<smileUntil);
   get('best').textContent = number(best);
   get('time').textContent = number(Math.max(0,Math.ceil(30-elapsed)));
@@ -421,7 +421,7 @@ function finish(spotted) {
   get('room').classList.toggle('busted',caught);
   endMusic(caught);
   get('title').textContent = caught ? bustedLines[bustedCount++%bustedLines.length] : '“Why is your jacket pink?”';
-  get('intro').textContent = 'You caught '+score+(score===1?' heart.':' hearts.');
+  get('intro').textContent = 'You scored '+score+(score===1?' heart point.':' heart points.');
   get('start').textContent = 'Play again';
   get('overlay').hidden = false;
   get('start').focus({preventScroll:true});
@@ -458,6 +458,7 @@ function tick(now) {
         if (item.missed || item.lane !== lane) {
           item.missed = true;
           if (item.progress >= dropEnd) {
+            score = Math.max(0,score-1);
             shatters.push({x:lanes[item.lane],at:elapsed,color:item.from===35?'#ff87ba':'#ffa77d'});
             cryUntil = elapsed+.55;
             item.resolved = true;
