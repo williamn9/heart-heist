@@ -3,49 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1d112a">
+<meta name="theme-color" content="#0d0f0c">
 <title>Envy Dia</title>
 <style>
-*{box-sizing:border-box} :root{color-scheme:dark;--paper:#fff1d7;--pink:#ff94c0;--mint:#9af4cc}
-body{margin:0;background:#1d112a;color:var(--paper);font:16px system-ui,sans-serif}
+*{box-sizing:border-box} :root{color-scheme:dark;--paper:#f7f9f4;--nvidia-green:#76b900;--lime:#b9ed68}
+body{margin:0;background:#0d0f0c;color:var(--paper);font:16px system-ui,sans-serif}
 main{width:min(100% - 24px,440px);margin:auto;padding:12px 0}
 header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
 h1,h2,button,.hud,.cast,.best{font-family:ui-monospace,monospace;font-weight:900}
-h1{color:var(--pink);font-size:clamp(28px,8vw,40px);margin:0;letter-spacing:-.07em;text-shadow:3px 3px #733951}
+h1{color:var(--nvidia-green);font-size:clamp(28px,8vw,40px);margin:0;letter-spacing:-.07em;text-shadow:3px 3px #314b04}
 .header-tools{display:flex;align-items:center;gap:8px}
 #music{min-height:36px;padding:0 7px;font-size:12px;white-space:nowrap}
-.best{font-size:13px;color:var(--mint);white-space:nowrap}
-.machine{border:2px solid #98688f;box-shadow:4px 4px #0e0815;background:#31203d}
+.best{font-size:13px;color:var(--lime);white-space:nowrap}
+.machine{border:2px solid #4c6530;box-shadow:4px 4px #060704;background:#1b2118}
 .hud{display:flex;justify-content:space-between;gap:6px;padding:7px 9px;font-size:clamp(11px,3vw,14px)}
-.hud{align-items:center;border-bottom:1px solid #98688f}
-.scoreboard{display:flex;align-items:center;gap:6px;padding:3px 8px;background:#482039;border:1px solid #a4547b;color:#ffb6d4;white-space:nowrap}
-#score{font-size:clamp(20px,6vw,26px);line-height:1.05;color:#fff0f7}
-.scoreboard.pop{background:#733157;border-color:#ffb6d4}
-.cast{position:absolute;inset:4px 0 auto;color:#f6d7f2;font:900 clamp(10px,2.7vw,13px)/1.15 ui-monospace,monospace;pointer-events:none}
-.cast span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;text-shadow:1px 1px #21132d}
+.hud{align-items:center;border-bottom:1px solid #4c6530}
+.scoreboard{display:flex;align-items:center;gap:6px;padding:3px 8px;background:#252c20;border:1px solid #5f783c;color:#ffb6d4;white-space:nowrap}
+#score{font-size:clamp(20px,6vw,26px);line-height:1.05;color:#f7f9f4}
+.scoreboard.pop{background:#344a13;border-color:var(--nvidia-green)}
+.cast{position:absolute;inset:4px 0 auto;color:#f0f6ea;font:900 clamp(10px,2.7vw,13px)/1.15 ui-monospace,monospace;pointer-events:none}
+.cast span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;text-shadow:1px 1px #0d0f0c}
 .cast span:nth-child(1){left:17.5%}
 .cast span:nth-child(2){left:50%}
 .cast span:nth-child(3){left:82.5%}
-#alert{color:var(--mint)}#alert.danger{color:#ffd578}
+#alert{color:var(--lime)}#alert.danger{color:#ffd578}
 .room{position:relative}
 canvas{display:block;width:100%;height:clamp(225px,50svh,390px);image-rendering:pixelated}
-.overlay{position:absolute;inset:0;display:grid;align-items:end;padding:10px;background:linear-gradient(transparent 30%,#150c25ab)}
+.overlay{position:absolute;inset:0;display:grid;align-items:end;padding:10px;background:linear-gradient(transparent 30%,#080a07bd)}
 .overlay[hidden]{display:none}
-.room.busted .overlay{background:linear-gradient(transparent 52%,#150c25ab)}
+.room.busted .overlay{background:linear-gradient(transparent 52%,#080a07bd)}
 .room.busted .card h2{font-size:clamp(18px,4.7vw,24px)}
-.card{background:#24152e;border:2px solid #d68fb7;padding:10px 12px;box-shadow:4px 4px #140b1e}
+.card{background:#1a2216;border:2px solid #76b900;padding:10px 12px;box-shadow:4px 4px #080a06}
 h2{margin:0 0 6px;font-size:clamp(19px,5vw,26px)}
 p{margin:0 0 8px;line-height:1.3}
-button{min-height:47px;border:2px solid #b17da2;background:#3d294b;color:var(--paper);font-size:16px;cursor:pointer;touch-action:manipulation;user-select:none}
+button{min-height:47px;border:2px solid #6e8d43;background:#272f21;color:var(--paper);font-size:16px;cursor:pointer;touch-action:manipulation;user-select:none}
 button:active{transform:translateY(2px)}
 button:focus-visible{outline:3px solid white;outline-offset:2px}
-#start{background:var(--mint);border-color:#c7ffe5;color:#163327}
+#start{background:var(--nvidia-green);border-color:#b9ed68;color:#101605}
 #start{width:100%}
 .controls{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
-.controls button{min-width:0;min-height:64px;font-size:20px;box-shadow:3px 3px #0e0815}
+.controls button{min-width:0;min-height:64px;font-size:20px;box-shadow:3px 3px #060704}
 .controls,.controls button,.controls .arrow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.controls .arrow{pointer-events:none}
-footer{margin-top:10px;color:#e0bddf;font-size:13px}
+.controls .arrow{pointer-events:none;color:var(--lime)}
+footer{margin-top:10px;color:#b3bdae;font-size:13px}
 </style>
 </head>
 <body>
@@ -348,22 +348,22 @@ function drawParticles() {
 }
 
 function draw() {
-  pixel(0,0,200,178,'#392449');
-  for(let x=0;x<200;x+=20) pixel(x,0,1,68,'#4b315d');
-  pixel(0,65,200,4,'#d584b1');
-  pixel(0,69,200,109,'#523254');
-  for(let y=72;y<178;y+=13) pixel(0,y,200,1,'#684064');
-  for(const x of [71,129]) for(let y=77;y<169;y+=9) pixel(x,y,1,4,'#a36d91');
+  pixel(0,0,200,178,'#20271d');
+  for(let x=0;x<200;x+=20) pixel(x,0,1,68,'#2e3b23');
+  pixel(0,65,200,4,'#76b900');
+  pixel(0,69,200,109,'#252d23');
+  for(let y=72;y<178;y+=13) pixel(0,y,200,1,'#354032');
+  for(const x of [71,129]) for(let y=77;y<169;y+=9) pixel(x,y,1,4,'#727e61');
   const watch = state === 'playing' ? glance() : 'clear';
   const wifeX = 100+29*Math.sin(elapsed*Math.PI/2);
   const stride = state==='playing' && !reducedMotion?.matches ? (Math.floor(elapsed*8)%2===0?2:-2) : 0;
   get('wife-label').style.left = wifeX/2+'%';
   if (watch === 'watch') {
-    pixel(wifeX-19,49,38,19,'#80596c');
-    pixel(wifeX-32,69,64,19,'#80596c');
-    pixel(wifeX-45,88,90,19,'#80596c');
-    pixel(wifeX-58,107,116,19,'#80596c');
-    pixel(wifeX-71,126,142,33,'#80596c');
+    pixel(wifeX-19,49,38,19,'#54503a');
+    pixel(wifeX-32,69,64,19,'#54503a');
+    pixel(wifeX-45,88,90,19,'#54503a');
+    pixel(wifeX-58,107,116,19,'#54503a');
+    pixel(wifeX-71,126,142,33,'#54503a');
   }
   const toss = hearts.find(item=>item.progress<.45);
   sprite(35,53,'alice',toss?.from===35?'wink':'smile');
@@ -388,7 +388,7 @@ function draw() {
     const mood = elapsed<cryUntil?'cry':elapsed<smileUntil?'heart-eyes':watch!=='clear'?'nervous':'smile';
     sprite(x,floor,'jensen',mood);
   }
-  pixel(25,165,150,1,'#b7799e');
+  pixel(25,165,150,1,'#8fbc55');
   for (const {x,at,color} of shatters) {
     const age = elapsed-at;
     const spread = reducedMotion?.matches ? 1 : Math.min(6,age*26);
