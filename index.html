@@ -440,7 +440,9 @@ function hud() {
   get('alert').classList.toggle('danger',watch!=='clear');
 }
 
+const leaderboardUrl = 'https://script.google.com/macros/s/AKfycby2oXYNkYxax76nappWO9Ylma5IfEjq504QgvU7nns_842q1YJ3LMj7RKQZM_rwVBPXeA/exec';
 const leaderboardKey = 'envydear-local-scores';
+let leaderboardRound = null;
 let localScores = [];
 let sessionOnly = false;
 
@@ -472,37 +474,89 @@ function renderScores(rows) {
   }));
 }
 
-function showLeaderboard() {
-  const rows = readScores();
+async function requestLeaderboard(entry) {
+  const options = {credentials:'omit',signal:AbortSignal.timeout?.(10000)};
+  if (entry) {
+    // Keep the browser request simple so Apps Script can redirect its response.
+    options.method = 'POST';
+    options.body = JSON.stringify(entry);
+  }
+  const response = await fetch(leaderboardUrl,options);
+  if (!response.ok) throw new Error('Couldn’t reach the shared leaderboard.');
+  const result = await response.json();
+  if (result.error) throw new Error(result.error);
+  if (!Array.isArray(result.rows)) throw new Error('Invalid leaderboard response.');
+  return result;
+}
+
+async function showLeaderboard() {
+  const round = {score,submission:crypto.randomUUID(),online:false,saving:false};
+  leaderboardRound = round;
   get('leaderboard').hidden = false;
-  get('score-form').hidden = !qualifies(rows,score);
-  get('leaderboard-status').textContent = rows.length ? '' : 'No scores yet.';
+  get('score-form').hidden = true;
+  get('leaderboard-rows').replaceChildren();
+  const title = get('leaderboard-title');
+  const status = get('leaderboard-status');
+  title.textContent = 'Shared Top 10';
+  status.textContent = 'Loading scores…';
+  let rows;
+  try {
+    ({rows} = await requestLeaderboard());
+    round.online = true;
+  } catch {
+    rows = readScores();
+  }
+  if (leaderboardRound !== round) return;
+  if (!round.online) title.textContent = 'Top 10 on this device';
+  status.textContent = round.online ? (rows.length ? '' : 'No scores yet.')
+    : 'Shared scores are unavailable. You can still save on this device.';
+  get('score-form').hidden = !qualifies(rows,round.score);
   renderScores(rows);
 }
 
-get('score-form').addEventListener('submit',event=>{
+get('score-form').addEventListener('submit',async event=>{
   event.preventDefault();
+  const round = leaderboardRound;
   const form = get('score-form');
-  if (state!=='done' || form.hidden) return;
-  const name = get('player-name').value.trim().slice(0,20);
+  if (!round || form.hidden || round.saving) return;
+  const name = get('player-name').value.trim();
   const status = get('leaderboard-status');
-  if (!name) {
-    status.textContent = 'Enter a display name.';
+  if (!/^[\p{L}\p{N} _.'-]{1,20}$/u.test(name)) {
+    status.textContent = 'Enter 1–20 letters, numbers, spaces, or simple punctuation.';
+    return;
+  }
+  if (round.online) {
+    round.saving = true;
+    const button = form.querySelector('button');
+    button.disabled = true;
+    status.textContent = 'Saving…';
+    try {
+      const result = await requestLeaderboard({name,score:round.score,submission:round.submission});
+      if (leaderboardRound !== round) return;
+      renderScores(result.rows);
+      status.textContent = result.saved ? 'Shared score saved.' : 'This score no longer qualifies.';
+      form.hidden = true;
+    } catch {
+      if (leaderboardRound === round) status.textContent = 'Couldn’t save the score. Try again.';
+    } finally {
+      round.saving = false;
+      button.disabled = false;
+    }
     return;
   }
   const rows = readScores();
-  if (!qualifies(rows,score)) {
-    showLeaderboard();
+  if (!qualifies(rows,round.score)) {
+    renderScores(rows);
+    form.hidden = true;
     status.textContent = 'This score no longer qualifies.';
     return;
   }
-  localScores = [...rows,{name,score}].sort((a,b)=>b.score-a.score).slice(0,10);
+  localScores = [...rows,{name,score:round.score}].sort((a,b)=>b.score-a.score).slice(0,10);
   try {
     localStorage.setItem(leaderboardKey,JSON.stringify(localScores));
     status.textContent = 'Score saved on this device.';
   } catch {
     sessionOnly = true;
-
     status.textContent = 'Score kept for this session.';
   }
   renderScores(localScores);
@@ -524,6 +578,7 @@ function finish(spotted) {
 }
 
 function start() {
+  leaderboardRound = null;
   get('leaderboard').hidden = true;
   prepareMusic();
   musicStep = -1;
