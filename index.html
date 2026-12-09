@@ -46,7 +46,7 @@ button:focus-visible{outline:3px solid white;outline-offset:2px}
 .controls,.controls button,.controls .arrow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .controls .arrow{pointer-events:none;color:var(--lime)}
 #leaderboard{margin-top:12px;padding:12px;border:2px solid #4c6530;background:#1b2118}
-#leaderboard[hidden],#score-form[hidden],#retry-scores[hidden]{display:none}
+#leaderboard[hidden],#score-form[hidden]{display:none}
 #leaderboard h2{color:var(--lime)}
 #leaderboard ol{padding-left:2.15rem;margin:8px 0 0;font:700 14px/1.5 ui-monospace,monospace}
 #leaderboard li{padding:2px 0;border-bottom:1px solid #4c6530}
@@ -76,13 +76,12 @@ button:focus-visible{outline:3px solid white;outline-offset:2px}
 </div>
 </div>
 <section id="leaderboard" hidden aria-labelledby="leaderboard-title">
-<h2 id="leaderboard-title">Top 10</h2>
+<h2 id="leaderboard-title">Top 10 on this device</h2>
 <form id="score-form" hidden>
 <label for="player-name">Top 10 score! Enter a display name.</label>
 <div class="score-input"><input id="player-name" maxlength="20" required autocomplete="nickname"><button type="submit">Save</button></div>
 </form>
 <p id="leaderboard-status" role="status"></p>
-<button id="retry-scores" type="button" hidden>Retry</button>
 <ol id="leaderboard-rows"></ol>
 </section>
 <div class="controls">
@@ -441,9 +440,25 @@ function hud() {
   get('alert').classList.toggle('danger',watch!=='clear');
 }
 
-const gameOrigin = 'https://envydear-scores.reedyechidna65.chatgpt.site';
-const scoresUrl = location.origin === gameOrigin ? '/scores' : gameOrigin+'/scores';
-let scoreEntry = null;
+const leaderboardKey = 'envydear-local-scores';
+let localScores = [];
+let sessionOnly = false;
+
+function readScores() {
+  if (sessionOnly) return localScores;
+  try {
+    const rows = JSON.parse(localStorage.getItem(leaderboardKey));
+    if (Array.isArray(rows)) {
+      return rows.filter(row=>typeof row?.name==='string' && Number.isInteger(row.score) && row.score>=0)
+        .sort((a,b)=>b.score-a.score).slice(0,10);
+    }
+  } catch {}
+  return localScores;
+}
+
+function qualifies(rows, points) {
+  return rows.length<10 || points>rows[9].score;
+}
 
 function renderScores(rows) {
   get('leaderboard-rows').replaceChildren(...rows.map(({name,score})=>{
@@ -457,73 +472,41 @@ function renderScores(rows) {
   }));
 }
 
-async function fetchScores() {
-  const response = await fetch(scoresUrl,{signal:AbortSignal.timeout?.(5000)});
-  if (!response.ok) throw new Error('Leaderboard request failed.');
-  const result = await response.json();
-  if (!Array.isArray(result.rows)) throw new Error('Invalid leaderboard response.');
-  return result.rows;
-}
-
-async function showLeaderboard(entry) {
-  scoreEntry = entry;
+function showLeaderboard() {
+  const rows = readScores();
   get('leaderboard').hidden = false;
-  get('score-form').hidden = true;
-  get('leaderboard-rows').replaceChildren();
-  const status = get('leaderboard-status');
-  const retry = get('retry-scores');
-  retry.hidden = true;
-  status.textContent = 'Loading scores…';
-  for (let attempt = 0; attempt < 2 && scoreEntry === entry; attempt++) {
-    try {
-      const rows = await fetchScores();
-      if (scoreEntry !== entry) return;
-      renderScores(rows);
-      const qualifies = rows.length<10 || entry.score>rows[9].score;
-      get('score-form').hidden = !qualifies;
-      status.textContent = rows.length ? '' : 'No scores yet.';
-      return;
-    } catch {
-      // Retry once before asking the player.
-    }
-  }
-  if (scoreEntry === entry) {
-    status.textContent = 'Couldn’t load the online leaderboard.';
-    retry.hidden = false;
-  }
+  get('score-form').hidden = !qualifies(rows,score);
+  get('leaderboard-status').textContent = rows.length ? '' : 'No scores yet.';
+  renderScores(rows);
 }
 
-get('retry-scores').addEventListener('click',()=>{
-  if (scoreEntry) showLeaderboard(scoreEntry);
-});
-
-get('score-form').addEventListener('submit',async event=>{
+get('score-form').addEventListener('submit',event=>{
   event.preventDefault();
-  const entry = scoreEntry;
-  if (!entry || entry.saving) return;
-  const name = get('player-name').value.trim();
+  const form = get('score-form');
+  if (state!=='done' || form.hidden) return;
+  const name = get('player-name').value.trim().slice(0,20);
   const status = get('leaderboard-status');
-  const button = event.submitter;
-  entry.saving = true;
-  button.disabled = true;
-  status.textContent = 'Saving…';
-  try {
-    const response = await fetch(scoresUrl,{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({score:entry.score,submission:entry.submission,name})
-    });
-    const result = await response.json();
-    if (scoreEntry !== entry) return;
-    if (!response.ok) throw new Error(result.error);
-    renderScores(result.rows);
-    get('score-form').hidden = true;
-    status.textContent = result.saved ? 'Score saved.' : 'This score no longer qualifies.';
-  } catch(error) {
-    if (scoreEntry === entry) status.textContent = error.message || 'Couldn’t save. Try again.';
-  } finally {
-    button.disabled = false;
-    entry.saving = false;
+  if (!name) {
+    status.textContent = 'Enter a display name.';
+    return;
   }
+  const rows = readScores();
+  if (!qualifies(rows,score)) {
+    showLeaderboard();
+    status.textContent = 'This score no longer qualifies.';
+    return;
+  }
+  localScores = [...rows,{name,score}].sort((a,b)=>b.score-a.score).slice(0,10);
+  try {
+    localStorage.setItem(leaderboardKey,JSON.stringify(localScores));
+    status.textContent = 'Score saved on this device.';
+  } catch {
+    sessionOnly = true;
+
+    status.textContent = 'Score kept for this session.';
+  }
+  renderScores(localScores);
+  form.hidden = true;
 });
 
 function finish(spotted) {
@@ -537,11 +520,10 @@ function finish(spotted) {
   get('start').textContent = 'Play again';
   get('overlay').hidden = false;
   get('start').focus({preventScroll:true});
-  showLeaderboard({score,submission:crypto.randomUUID()});
+  showLeaderboard();
 }
 
 function start() {
-  scoreEntry = null;
   get('leaderboard').hidden = true;
   prepareMusic();
   musicStep = -1;
