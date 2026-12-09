@@ -45,9 +45,8 @@ button:focus-visible{outline:3px solid white;outline-offset:2px}
 .controls button{min-width:0;min-height:64px;font-size:20px;box-shadow:3px 3px #060704}
 .controls,.controls button,.controls .arrow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .controls .arrow{pointer-events:none;color:var(--lime)}
-footer{margin-top:10px;color:#b3bdae;font-size:13px}
 #leaderboard{margin-top:12px;padding:12px;border:2px solid #4c6530;background:#1b2118}
-#leaderboard[hidden],#score-form[hidden]{display:none}
+#leaderboard[hidden],#score-form[hidden],#retry-scores[hidden]{display:none}
 #leaderboard h2{color:var(--lime)}
 #leaderboard ol{padding-left:2.15rem;margin:8px 0 0;font:700 14px/1.5 ui-monospace,monospace}
 #leaderboard li{padding:2px 0;border-bottom:1px solid #4c6530}
@@ -83,9 +82,9 @@ footer{margin-top:10px;color:#b3bdae;font-size:13px}
 <div class="score-input"><input id="player-name" maxlength="20" required autocomplete="nickname"><button type="submit">Save</button></div>
 </form>
 <p id="leaderboard-status" role="status"></p>
+<button id="retry-scores" type="button" hidden>Retry</button>
 <ol id="leaderboard-rows"></ol>
 </section>
-<footer>Fictional arcade comedy. Keyboard controls are ← and →.</footer>
 <div class="controls">
 <button id="left" aria-label="Move left"><span class="arrow" aria-hidden="true">◀</span></button><button id="right" aria-label="Move right"><span class="arrow" aria-hidden="true">▶</span></button>
 </div>
@@ -457,27 +456,45 @@ function renderScores(rows) {
   }));
 }
 
-async function showLeaderboard() {
-  const entry = {score,submission:crypto.randomUUID()};
+async function fetchScores() {
+  const response = await fetch(scoresUrl,{signal:AbortSignal.timeout?.(5000)});
+  if (!response.ok) throw new Error('Leaderboard request failed.');
+  const result = await response.json();
+  if (!Array.isArray(result.rows)) throw new Error('Invalid leaderboard response.');
+  return result.rows;
+}
+
+async function showLeaderboard(entry) {
   scoreEntry = entry;
   get('leaderboard').hidden = false;
   get('score-form').hidden = true;
   get('leaderboard-rows').replaceChildren();
   const status = get('leaderboard-status');
+  const retry = get('retry-scores');
+  retry.hidden = true;
   status.textContent = 'Loading scores…';
-  try {
-    const response = await fetch(scoresUrl);
-    if (!response.ok) throw new Error();
-    const {rows} = await response.json();
-    if (scoreEntry !== entry) return;
-    renderScores(rows);
-    const qualifies = rows.length<10 || entry.score>rows[9].score;
-    get('score-form').hidden = !qualifies;
-    status.textContent = rows.length ? '' : 'No scores yet.';
-  } catch {
-    if (scoreEntry === entry) status.textContent = 'Couldn’t load the online leaderboard.';
+  for (let attempt = 0; attempt < 2 && scoreEntry === entry; attempt++) {
+    try {
+      const rows = await fetchScores();
+      if (scoreEntry !== entry) return;
+      renderScores(rows);
+      const qualifies = rows.length<10 || entry.score>rows[9].score;
+      get('score-form').hidden = !qualifies;
+      status.textContent = rows.length ? '' : 'No scores yet.';
+      return;
+    } catch {
+      // Retry once before asking the player.
+    }
+  }
+  if (scoreEntry === entry) {
+    status.textContent = 'Couldn’t load the online leaderboard.';
+    retry.hidden = false;
   }
 }
+
+get('retry-scores').addEventListener('click',()=>{
+  if (scoreEntry) showLeaderboard(scoreEntry);
+});
 
 get('score-form').addEventListener('submit',async event=>{
   event.preventDefault();
@@ -519,7 +536,7 @@ function finish(spotted) {
   get('start').textContent = 'Play again';
   get('overlay').hidden = false;
   get('start').focus({preventScroll:true});
-  showLeaderboard();
+  showLeaderboard({score,submission:crypto.randomUUID()});
 }
 
 function start() {
